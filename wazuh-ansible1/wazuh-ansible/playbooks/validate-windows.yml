@@ -1,0 +1,26 @@
+- name: Validate Windows management + telemetry
+  hosts: windows_all
+  gather_facts: false
+  tasks:
+    - name: Ping via WinRM
+      ansible.windows.win_ping:
+
+    - name: Check Wazuh service
+      ansible.windows.win_service_info:
+        name: WazuhSvc
+      register: wazuhsvc
+
+    - name: Print WazuhSvc state
+      ansible.builtin.debug:
+        var: wazuhsvc.services[0].state
+
+    - name: Check Sysmon channel exists
+      ansible.windows.win_shell: |
+        wevtutil gl Microsoft-Windows-Sysmon/Operational > $null
+        if ($LASTEXITCODE -eq 0) { "Sysmon channel OK" } else { "Sysmon channel missing" }
+      register: sysmon_channel
+      changed_when: false
+
+    - name: Print Sysmon channel check
+      ansible.builtin.debug:
+        var: sysmon_channel.stdout

@@ -1,0 +1,87 @@
+- name: Windows fleet - Sysmon + Wazuh EventChannel config
+  hosts: windows_all
+  gather_facts: false
+  vars:
+    wazuh_ossec_conf: 'C:\Program Files (x86)\ossec-agent\ossec.conf'
+
+  tasks:
+    - name: Create temp dir
+      ansible.windows.win_file:
+        path: C:\Temp
+        state: directory
+
+    # --- Sysmon ---
+    - name: Ensure Sysmon directory exists
+      ansible.windows.win_file:
+        path: "{{ sysmon_dest_dir }}"
+        state: directory
+
+    - name: Download Sysmon zip
+      ansible.windows.win_get_url:
+        url: "{{ sysmon_zip_url }}"
+        dest: "C:\\Temp\\Sysmon.zip"
+
+    - name: Unzip Sysmon
+      community.windows.win_unzip:
+        src: "C:\\Temp\\Sysmon.zip"
+        dest: "{{ sysmon_dest_dir }}"
+        delete_archive: false
+
+    - name: Copy Sysmon config
+      ansible.windows.win_copy:
+        src: "sysmon/sysmonconfig.xml"
+        dest: "{{ sysmon_config_path }}"
+
+    - name: Install Sysmon if not installed
+      ansible.windows.win_shell: |
+        $sysmon = Join-Path "{{ sysmon_dest_dir }}" "Sysmon64.exe"
+        if (!(Test-Path $sysmon)) { $sysmon = Join-Path "{{ sysmon_dest_dir }}" "Sysmon.exe" }
+        if (!(Get-Service -Name Sysmon64 -ErrorAction SilentlyContinue)) {
+          & $sysmon -accepteula -i "{{ sysmon_config_path }}"
+        } else {
+          & "C:\Windows\Sysmon64.exe" -c "{{ sysmon_config_path }}"
+        }
+      changed_when: false
+
+    # --- Wazuh Agent ossec.conf (EventChannel) ---
+    - name: Configure ossec.conf (EventChannel inputs)
+      ansible.windows.win_copy:
+        dest: "{{ wazuh_ossec_conf }}"
+        content: |
+          <ossec_config>
+            <client>
+              <server>
+                <address>{{ wazuh_manager_ip }}</address>
+                <port>{{ wazuh_manager_port }}</port>
+                <protocol>tcp</protocol>
+              </server>
+            </client>
+
+            <localfile>
+              <location>Security</location>
+              <log_format>eventchannel</log_format>
+            </localfile>
+            <localfile>
+              <location>System</location>
+              <log_format>eventchannel</log_format>
+            </localfile>
+            <localfile>
+              <location>Application</location>
+              <log_format>eventchannel</log_format>
+            </localfile>
+
+            <localfile>
+              <location>Microsoft-Windows-Sysmon/Operational</location>
+              <log_format>eventchannel</log_format>
+            </localfile>
+
+            <localfile>
+              <location>Microsoft-Windows-PowerShell/Operational</location>
+              <log_format>eventchannel</log_format>
+            </localfile>
+          </ossec_config>
+
+    - name: Restart Wazuh agent to apply config
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: restarted

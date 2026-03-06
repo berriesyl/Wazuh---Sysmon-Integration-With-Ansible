@@ -1,0 +1,16 @@
+# --- Wazuh manager endpoints ---
+wazuh_manager_ip: "192.168.231.129"
+wazuh_manager_port: 1514
+wazuh_enroll_port: 1515
+
+# --- Sysmon download + paths ---
+sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+sysmon_dest_dir: "C:\\ProgramData\\Sysmon"
+sysmon_config_path: "C:\\ProgramData\\Sysmon\\sysmonconfig.xml"
+
+# --- Wazuh Windows agent (optional; only needed if you install via playbook) ---
+wazuh_win_agent_version: "4.12.0-1"
+wazuh_win_agent_msi_url: "https://packages.wazuh.com/4.x/windows/wazuh-agent-{{ wazuh_win_agent_version }}.msi"
+
+# --- Windows ossec.conf path ---
+wazuh_ossec_conf: "C:\\Program Files (x86)\\ossec-agent\\ossec.conf"
